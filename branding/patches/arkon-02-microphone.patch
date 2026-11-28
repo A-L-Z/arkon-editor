@@ -1,0 +1,108 @@
+diff --git a/src/vs/code/electron-main/app.ts b/src/vs/code/electron-main/app.ts
+index 1a707dd1..f2c6a97c 100644
+--- a/src/vs/code/electron-main/app.ts
++++ b/src/vs/code/electron-main/app.ts
+@@ -278,9 +278,23 @@ export class CodeApplication extends Disposable {
+ 			'deprecated-sync-clipboard-read',
+ 		]);
+ 
++		// Arkon: los paneles web pueden pedir solo el micrófono (nunca la cámara). Qué panel puede pedirlo
++		// lo decide el atributo `allow` del iframe, que solo incluye 'microphone' para las extensiones de
++		// `arkonMicrophoneExtensions` en product.json.
++		const isAudioOnlyRequest = (permission: string, details: unknown) => {
++			if (permission !== 'media') {
++				return false;
++			}
++			const d = details as { mediaTypes?: string[]; mediaType?: string };
++			if (Array.isArray(d.mediaTypes)) {
++				return d.mediaTypes.length > 0 && d.mediaTypes.every(type => type === 'audio');
++			}
++			return d.mediaType === 'audio';
++		};
++
+ 		session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
+ 			if (isUrlFromWebview(details.requestingUrl)) {
+-				return callback(allowedPermissionsInWebview.has(permission));
++				return callback(allowedPermissionsInWebview.has(permission) || isAudioOnlyRequest(permission, details));
+ 			}
+ 			if (isRequestFromWindow(webContents, details.requestingUrl, details.isMainFrame)) {
+ 				return callback(allowedPermissionsInCore.has(permission));
+@@ -290,7 +304,7 @@ export class CodeApplication extends Disposable {
+ 
+ 		session.defaultSession.setPermissionCheckHandler((webContents, permission, _origin, details) => {
+ 			if (isUrlFromWebview(details.requestingUrl)) {
+-				return allowedPermissionsInWebview.has(permission);
++				return allowedPermissionsInWebview.has(permission) || isAudioOnlyRequest(permission, details);
+ 			}
+ 			if (isRequestFromWindow(webContents, details.requestingUrl, details.isMainFrame)) {
+ 				return allowedPermissionsInCore.has(permission);
+diff --git a/src/vs/workbench/contrib/webview/browser/pre/index.html b/src/vs/workbench/contrib/webview/browser/pre/index.html
+index e7deb139..b6fc0b5f 100644
+--- a/src/vs/workbench/contrib/webview/browser/pre/index.html
++++ b/src/vs/workbench/contrib/webview/browser/pre/index.html
+@@ -5,7 +5,7 @@
+ 	<meta charset="UTF-8">
+ 
+ 	<meta http-equiv="Content-Security-Policy"
+-		content="default-src 'none'; script-src 'sha256-7cKy9iQfWRXcgRS74x6I4q5cRDkv8nQz51jecqMmQ5w=' 'self'; frame-src 'self'; style-src 'unsafe-inline';">
++		content="default-src 'none'; script-src 'sha256-DX4yvgPSvXFV7h6jrbjVVanHbMXh8Ftu+v+zJ3906w0=' 'self'; frame-src 'self'; style-src 'unsafe-inline';">
+ 
+ 	<!-- Disable pinch zooming -->
+ 	<meta name="viewport"
+@@ -1048,6 +1048,9 @@
+ 				if (!isFirefox && options.allowScripts) {
+ 					allowRules.push('clipboard-read;', 'clipboard-write;');
+ 				}
++				if (searchParams.get('microphone') === 'true') {
++					allowRules.push('microphone;');
++				}
+ 				newFrame.setAttribute('allow', allowRules.join(' '));
+ 				// We should just be able to use srcdoc, but I wasn't
+ 				// seeing the service worker applying properly.
+diff --git a/src/vs/workbench/contrib/webview/browser/webviewElement.ts b/src/vs/workbench/contrib/webview/browser/webviewElement.ts
+index 39d7d17b..fb6f4112 100644
+--- a/src/vs/workbench/contrib/webview/browser/webviewElement.ts
++++ b/src/vs/workbench/contrib/webview/browser/webviewElement.ts
+@@ -37,6 +37,7 @@ import { IRemoteAgentService } from '../../../services/remote/common/remoteAgent
+ import { decodeAuthority, webviewGenericCspSource, webviewRootResourceAuthority } from '../common/webview.js';
+ import { loadLocalResource, WebviewResourceResponse } from './resourceLoading.js';
+ import { WebviewThemeDataProvider } from './themeing.js';
++import product from '../../../../platform/product/common/product.js';
+ import { areWebviewContentOptionsEqual, IWebviewElement, WebviewContentOptions, WebviewExtensionDescription, WebviewInitInfo, WebviewMessageReceivedEvent, WebviewOptions } from './webview.js';
+ import { WebviewFindDelegate, WebviewFindWidget } from './webviewFindWidget.js';
+ import { FromWebviewMessage, KeyEvent, ToWebviewMessage, WebViewDragEvent } from './webviewMessages.js';
+@@ -429,6 +430,9 @@ export class WebviewElement extends Disposable implements IWebviewElement, Webvi
+ 		if (!isFirefox) {
+ 			allowRules.push('clipboard-read', 'clipboard-write');
+ 		}
++		if (this.isMicrophoneAllowed()) {
++			allowRules.push('microphone');
++		}
+ 		element.setAttribute('allow', allowRules.join('; '));
+ 
+ 		element.style.border = 'none';
+@@ -442,6 +446,13 @@ export class WebviewElement extends Disposable implements IWebviewElement, Webvi
+ 		return element;
+ 	}
+ 
++	/** Arkon: solo las extensiones listadas en product.json (`arkonMicrophoneExtensions`) pueden usar el micrófono. */
++	private isMicrophoneAllowed(): boolean {
++		const allowed = (product as unknown as { arkonMicrophoneExtensions?: string[] }).arkonMicrophoneExtensions;
++		const id = this.extension?.id.value.toLowerCase();
++		return !!id && Array.isArray(allowed) && allowed.some(x => x.toLowerCase() === id);
++	}
++
+ 	private _initElement(encodedWebviewOrigin: string, extension: WebviewExtensionDescription | undefined, options: WebviewOptions, targetWindow: CodeWindow) {
+ 		// The extensionId and purpose in the URL are used for filtering in js-debug:
+ 		const params: { [key: string]: string } = {
+@@ -456,6 +467,10 @@ export class WebviewElement extends Disposable implements IWebviewElement, Webvi
+ 			mountId: this._mountId ?? '',
+ 		};
+ 
++		if (this.isMicrophoneAllowed()) {
++			params.microphone = 'true';
++		}
++
+ 		if (this._options.disableServiceWorker) {
+ 			params.disableServiceWorker = 'true';
+ 		}

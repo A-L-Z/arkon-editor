@@ -1,0 +1,30 @@
+{
+  "name": "theme-arkon",
+  "displayName": "Temas de Arkon",
+  "description": "Temas monocromos de Arkon",
+  "version": "1.0.0",
+  "publisher": "vscode",
+  "license": "MIT",
+  "engines": {
+    "vscode": "*"
+  },
+  "categories": [
+    "Themes"
+  ],
+  "contributes": {
+    "themes": [
+      {
+        "id": "Arkon Dark",
+        "label": "Arkon Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/arkon-dark.json"
+      },
+      {
+        "id": "Arkon Light",
+        "label": "Arkon Light",
+        "uiTheme": "vs",
+        "path": "./themes/arkon-light.json"
+      }
+    ]
+  }
+}

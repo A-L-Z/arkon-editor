@@ -1,0 +1,44 @@
+{
+  "nameShort": "Arkon",
+  "nameLong": "Arkon",
+  "applicationName": "arkon",
+  "dataFolderName": ".arkon-editor",
+  "linuxIconName": "arkon",
+  "quality": "stable",
+  "urlProtocol": "arkon",
+  "serverApplicationName": "arkon-server",
+  "serverDataFolderName": ".arkon-editor-server",
+  "darwinBundleIdentifier": "dev.arkon.editor",
+  "win32AppUserModelId": "Arkon.Arkon",
+  "win32DirName": "Arkon",
+  "win32MutexName": "arkon",
+  "win32NameVersion": "Arkon",
+  "win32RegValueName": "Arkon",
+  "win32ShellNameShort": "Arkon",
+  "win32AppId": "{{6D04227C-BF68-48BC-A733-D15ED0FD551D}",
+  "win32x64AppId": "{{94B91CB5-DA8C-4989-A41A-510447A09434}",
+  "win32arm64AppId": "{{02F1B892-C9A3-41C0-823F-0DEB523FEE4E}",
+  "win32UserAppId": "{{08DC22F9-BF28-409A-B4A1-5B09ADB6D5F1}",
+  "win32x64UserAppId": "{{8BF493E5-38D9-4790-8011-9EF615DA64A2}",
+  "win32arm64UserAppId": "{{01ACA617-9D5D-44A4-B57E-34A4939896C6}",
+  "tunnelApplicationName": "arkon-tunnel",
+  "win32TunnelServiceMutex": "arkon-tunnelservice",
+  "win32TunnelMutex": "arkon-tunnel",
+  "win32ContextMenu": {
+    "x64": {
+      "clsid": "4773F7D7-E6F5-438B-A04F-BBC454DC3B8B"
+    },
+    "arm64": {
+      "clsid": "75DA3878-AE70-4FF1-B332-5531B3FFAF74"
+    }
+  },
+  "extensionsGallery": {
+    "serviceUrl": "https://open-vsx.org/vscode/gallery",
+    "itemUrl": "https://open-vsx.org/vscode/item",
+    "latestUrlTemplate": "https://open-vsx.org/vscode/gallery/{publisher}/{name}/latest",
+    "controlUrl": "https://raw.githubusercontent.com/EclipseFdn/publish-extensions/refs/heads/master/extension-control/extensions.json"
+  },
+  "linkProtectionTrustedDomains": [
+    "https://open-vsx.org"
+  ]
+}

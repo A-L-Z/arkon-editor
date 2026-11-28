@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Crea los instaladores a partir de la aplicación ya compilada (scripts/build.sh lo llama al final).
+#   macOS   → Arkon-darwin-<arch>.dmg y .zip
+#   Linux   → arkon_<versión>_<arch>.deb y Arkon-linux-<arch>.tar.gz
+#   Windows → ArkonUserSetup-<arch>.exe y Arkon-win32-<arch>.zip
+set -euo pipefail
+
+ROOT="$( cd "$( dirname "${BASH_SOURCE[0]}" )/.." && pwd )"
+WORK_DIR="${WORK_DIR:-${ROOT}/work}"
+cd "${WORK_DIR}/vscodium"
+# shellcheck disable=SC1091
+source ../arkon.env
+# shellcheck disable=SC1091
+source ../build.env
+
+DIST="${ROOT}/dist"
+mkdir -p "${DIST}"
+V="${RELEASE_VERSION}"
+A="${VSCODE_ARCH}"
+
+case "${OS_NAME}" in
+  osx)
+    APP_DIR="VSCode-darwin-${A}"
+    PLIST="${APP_DIR}/Arkon.app/Contents/Info.plist"
+    # macOS exige este texto para pedir el micrófono (dictado de Arkon); VS Code solo lo añade al firmar.
+    plutil -replace NSMicrophoneUsageDescription -string "Arkon usa el micrófono para el dictado por voz. El audio se transcribe en tu Mac y no se envía a ningún sitio." "${PLIST}"
+    WHISPER_BIN="${APP_DIR}/Arkon.app/Contents/Resources/app/extensions/arkon/bin/whisper-cli"
+    if [[ -z "${CODESIGN_IDENTITY:-}" ]]; then
+      [[ -f "${WHISPER_BIN}" ]] && codesign --force --sign - "${WHISPER_BIN}"
+      # Sin certificado de Apple: firma local (ad-hoc). Sin ella, macOS dice que la app "está dañada".
+      echo "› Firma local (ad-hoc)"
+      codesign --force --deep --sign - "${APP_DIR}/Arkon.app"
+    fi
+    echo "› ZIP"
+    ( cd "${APP_DIR}" && ditto -c -k --sequesterRsrc --keepParent Arkon.app "${DIST}/Arkon-darwin-${A}-${V}.zip" )
+    echo "› DMG"
+    STAGE="$( mktemp -d )"
+    cp -R "${APP_DIR}/Arkon.app" "${STAGE}/"
+    ln -s /Applications "${STAGE}/Aplicaciones"
+    hdiutil create -volname "Arkon" -srcfolder "${STAGE}" -ov -format UDZO "${DIST}/Arkon-darwin-${A}-${V}.dmg"
+    rm -rf "${STAGE}"
+    ;;
+  linux)
+    echo "› TAR"
+    tar -czf "${DIST}/Arkon-linux-${A}-${V}.tar.gz" -C "VSCode-linux-${A}" .
+    if command -v dpkg-deb >/dev/null && command -v fakeroot >/dev/null; then
+      echo "› DEB"
+      ( cd vscode && npm run gulp "vscode-linux-${A}-prepare-deb" && npm run gulp "vscode-linux-${A}-build-deb" )
+      find vscode/.build/linux/deb -name '*.deb' -exec mv {} "${DIST}/" \;
+    else
+      echo "› DEB omitido (no hay dpkg-deb; en Arch/Omarchy usa scripts/install-linux.sh)"
+    fi
+    ;;
+  windows)
+    echo "› Instalador"
+    ( cd vscode && npm run gulp "vscode-win32-${A}-inno-updater" && npm run gulp "vscode-win32-${A}-user-setup" )
+    mv "vscode/.build/win32-${A}/user-setup/VSCodeSetup.exe" "${DIST}/ArkonUserSetup-${A}-${V}.exe"
+    echo "› ZIP"
+    7z a -tzip "${DIST}/Arkon-win32-${A}-${V}.zip" -x!CodeSignSummary*.md -x!tools "./VSCode-win32-${A}/*" -r > /dev/null
+    ;;
+esac
+
+echo "Instaladores en ${DIST}:"
+ls -1 "${DIST}"

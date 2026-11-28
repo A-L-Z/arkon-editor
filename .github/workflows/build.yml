@@ -1,0 +1,129 @@
+name: Compilar Arkon
+
+# Compila el editor para macOS, Linux y Windows.
+# - Manual: Actions › Compilar Arkon › Run workflow.
+# - Al subir una etiqueta v* (p. ej. v0.1.0) crea además un borrador de versión en Releases con los instaladores.
+on:
+  workflow_dispatch:
+    inputs:
+      arkon_ref:
+        description: Rama o etiqueta de la extensión Arkon a integrar
+        default: main
+      plataformas:
+        description: Qué compilar
+        type: choice
+        default: todas
+        options: [todas, linux-arm64, linux-x64, macos-arm64, macos-x64, windows-x64]
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+env:
+  # Repositorio de la extensión. Cámbialo en Settings › Variables › ARKON_REPO si se llama distinto.
+  ARKON_REPO: ${{ vars.ARKON_REPO || format('{0}/arkon', github.repository_owner) }}
+  GH_REPO_PATH: ${{ github.repository }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        env:
+          WANT: ${{ github.event.inputs.plataformas || 'todas' }}
+        run: |
+          ALL='[
+            {"id":"macos-arm64","name":"macOS Apple Silicon","runner":"macos-14","os":"osx","arch":"arm64"},
+            {"id":"macos-x64","name":"macOS Intel","runner":"macos-15-intel","os":"osx","arch":"x64"},
+            {"id":"linux-x64","name":"Linux x64","runner":"ubuntu-22.04","os":"linux","arch":"x64"},
+            {"id":"linux-arm64","name":"Linux ARM64","runner":"ubuntu-22.04-arm","os":"linux","arch":"arm64"},
+            {"id":"windows-x64","name":"Windows x64","runner":"windows-2022","os":"windows","arch":"x64"}
+          ]'
+          echo "matrix=$(jq -c --arg w "$WANT" '{include: [ .[] | select($w == "todas" or .id == $w) ]}' <<< "$ALL")" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: ${{ matrix.name }}
+    needs: plan
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      OS_NAME: ${{ matrix.os }}
+      VSCODE_ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: editor
+          persist-credentials: false
+
+      - name: Descargar la extensión Arkon
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.ARKON_REPO }}
+          ref: ${{ github.event.inputs.arkon_ref || 'main' }}
+          # Solo hace falta si el repositorio de la extensión es privado (token de solo lectura).
+          token: ${{ secrets.ARKON_REPO_TOKEN || github.token }}
+          path: arkon
+          persist-credentials: false
+
+      - name: Preparar VSCodium con la identidad de Arkon
+        env:
+          ARKON_EXTENSION_DIR: ${{ github.workspace }}/arkon
+        run: bash editor/scripts/prepare.sh
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: editor/work/vscodium/.nvmrc
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Dependencias de Linux
+        if: matrix.os == 'linux'
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y libx11-dev libxkbfile-dev libsecret-1-dev libkrb5-dev fakeroot rpm dpkg jq cmake
+
+      - name: Compilar y empaquetar
+        env:
+          SKIP_PREPARE: 'yes'
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash editor/scripts/build.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arkon-${{ matrix.os }}-${{ matrix.arch }}
+          path: editor/dist/*
+          retention-days: 14
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: editor
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Crear borrador de versión
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/* \
+            --repo "${GITHUB_REPOSITORY}" --draft --title "Arkon ${GITHUB_REF_NAME}" \
+            --notes-file editor/docs/NOTAS-VERSION.md

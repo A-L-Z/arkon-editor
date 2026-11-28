@@ -1,0 +1,98 @@
+diff --git a/src/vs/workbench/contrib/arkon/browser/arkon.contribution.ts b/src/vs/workbench/contrib/arkon/browser/arkon.contribution.ts
+new file mode 100644
+index 00000000..81606c18
+--- /dev/null
++++ b/src/vs/workbench/contrib/arkon/browser/arkon.contribution.ts
+@@ -0,0 +1,47 @@
++/*---------------------------------------------------------------------------------------------
++ *  Arkon: valores de fábrica y estilo del editor, inspirados en Zed.
++ *  - Sin barra de actividad: los paneles se abren desde la barra inferior (la añade la extensión Arkon).
++ *  - Sin buscador en el título: arriba solo el nombre del proyecto.
++ *  - Editor limpio: sin minimapa, sin consejos, sin pestaña de bienvenida al abrir.
++ *  El usuario puede cambiar cualquiera de estos valores en Ajustes.
++ *--------------------------------------------------------------------------------------------*/
++
++import { Registry } from '../../../../platform/registry/common/platform.js';
++import { IConfigurationRegistry, Extensions as ConfigurationExtensions } from '../../../../platform/configuration/common/configurationRegistry.js';
++import './media/arkon.css';
++
++Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).registerDefaultConfigurations([{
++	overrides: {
++		// Distribución tipo Zed
++		'workbench.activityBar.location': 'hidden',
++		'workbench.sideBar.location': 'left',
++		'workbench.panel.defaultLocation': 'bottom',
++		'workbench.layoutControl.enabled': false,
++		'window.commandCenter': false,
++		'window.title': '${rootName}${separator}${activeEditorShort}',
++		'chat.agentsControl.enabled': false,
++		'workbench.startupEditor': 'none',
++		'workbench.tips.enabled': false,
++		'workbench.tree.indent': 12,
++		'workbench.tree.renderIndentGuides': 'onHover',
++		'explorer.compactFolders': false,
++
++		// Editor
++		'editor.fontFamily': '\'Lilex\', \'IBM Plex Mono\', \'JetBrains Mono\', \'SF Mono\', Menlo, Consolas, \'DejaVu Sans Mono\', monospace',
++		'editor.fontSize': 14,
++		'editor.lineHeight': 22,
++		'editor.minimap.enabled': false,
++		'editor.renderLineHighlight': 'line',
++		'editor.cursorBlinking': 'smooth',
++		'editor.smoothScrolling': true,
++		'editor.scrollbar.verticalScrollbarSize': 10,
++		'editor.scrollbar.horizontalScrollbarSize': 10,
++		'editor.stickyScroll.enabled': false,
++		'editor.guides.bracketPairs': false,
++
++		// Terminal
++		'terminal.integrated.fontSize': 13,
++		'terminal.integrated.cursorBlinking': true
++	},
++	source: { id: 'arkon', displayName: 'Arkon' }
++}]);
+diff --git a/src/vs/workbench/contrib/arkon/browser/media/arkon.css b/src/vs/workbench/contrib/arkon/browser/media/arkon.css
+new file mode 100644
+index 00000000..517dba92
+--- /dev/null
++++ b/src/vs/workbench/contrib/arkon/browser/media/arkon.css
+@@ -0,0 +1,27 @@
++/*---------------------------------------------------------------------------------------------
++ *  Arkon: estilo del editor, inspirado en Zed. Solo ajusta tipografía y bordes;
++ *  no oculta controles ni cambia el tamaño de las partes (eso lo calcula VS Code).
++ *--------------------------------------------------------------------------------------------*/
++
++/* Títulos de paneles en texto normal, como en Zed (VS Code los pone en mayúsculas). */
++.monaco-workbench .part > .title > .title-label h2,
++.monaco-workbench .pane-composite-part > .title > .title-label h2,
++.monaco-workbench .monaco-pane-view .pane > .pane-header h3.title,
++.monaco-workbench .monaco-pane-view .pane > .pane-header .title {
++	text-transform: none;
++	letter-spacing: 0;
++	font-weight: 600;
++}
++
++/* Pestañas: más planas, sin sombra al desplazarse. */
++.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab {
++	border-radius: 0;
++}
++.monaco-workbench .part.editor > .content .editor-group-container > .title.tabs .scrollbar .shadow.top {
++	box-shadow: none;
++}
++
++/* Barra inferior con algo más de aire para los botones de paneles. */
++.monaco-workbench .part.statusbar > .items-container > .statusbar-item > .statusbar-item-label {
++	padding: 0 6px;
++}
+diff --git a/src/vs/workbench/workbench.common.main.ts b/src/vs/workbench/workbench.common.main.ts
+index 199aca70..4019496e 100644
+--- a/src/vs/workbench/workbench.common.main.ts
++++ b/src/vs/workbench/workbench.common.main.ts
+@@ -480,4 +480,7 @@ import './contrib/editTelemetry/browser/editTelemetry.contribution.js';
+ // Opener
+ import './contrib/opener/browser/opener.contribution.js';
+ 
++// Arkon: valores de fábrica y estilo
++import './contrib/arkon/browser/arkon.contribution.js';
++
+ //#endregion
