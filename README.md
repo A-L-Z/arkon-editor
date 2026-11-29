@@ -77,6 +77,16 @@ Si el repositorio de la extensión es privado, crea un token de solo lectura par
 
 ## Instalar en Linux (Omarchy, Arch, Fedora, Ubuntu…)
 
+**Instalar o actualizar con un solo comando** (necesitas `gh` con sesión iniciada):
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/A-L-Z/arkon-editor/main/scripts/actualizar.sh)
+```
+
+Compila la última versión en GitHub para tu tipo de computadora, espera a que termine, la descarga y la instala.
+
+**A mano:**
+
 Descarga el `.tar.gz` que corresponde a tu computadora (`uname -m`: `aarch64` → arm64, `x86_64` → x64) e instálalo solo para tu usuario, sin sudo:
 
 ```bash
