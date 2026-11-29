@@ -45,8 +45,20 @@ case "${OS_NAME}" in
     tar -czf "${DIST}/Arkon-linux-${A}-${V}.tar.gz" -C "VSCode-linux-${A}" .
     if command -v dpkg-deb >/dev/null && command -v fakeroot >/dev/null; then
       echo "› DEB"
-      ( cd vscode && npm run gulp "vscode-linux-${A}-prepare-deb" && npm run gulp "vscode-linux-${A}-build-deb" )
-      find vscode/.build/linux/deb -name '*.deb' -exec mv {} "${DIST}/" \;
+      # El .deb es opcional (para Ubuntu/Debian). Su paso descarga una herramienta desde GitHub que a veces
+      # responde "429 Too Many Requests": se reintenta y, si sigue fallando, se continúa con el .tar.gz.
+      DEB_OK=no
+      for intento in 1 2 3; do
+        if ( cd vscode && npm run gulp "vscode-linux-${A}-prepare-deb" && npm run gulp "vscode-linux-${A}-build-deb" ); then DEB_OK=yes; break; fi
+        echo "  El .deb falló (intento ${intento}/3); reintentando en 30 s…"
+        rm -f /tmp/dpkg-shlibdeps.pl
+        sleep 30
+      done
+      if [[ "${DEB_OK}" == "yes" ]]; then
+        find vscode/.build/linux/deb -name '*.deb' -exec mv {} "${DIST}/" \;
+      else
+        echo "::warning::No se pudo crear el .deb; el .tar.gz sí está listo (sirve para cualquier Linux)."
+      fi
     else
       echo "› DEB omitido (no hay dpkg-deb; en Arch/Omarchy usa scripts/install-linux.sh)"
     fi
