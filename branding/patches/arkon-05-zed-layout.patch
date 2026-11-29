@@ -1,12 +1,15 @@
 diff --git a/src/vs/workbench/contrib/arkon/browser/arkon.contribution.ts b/src/vs/workbench/contrib/arkon/browser/arkon.contribution.ts
 new file mode 100644
-index 00000000..81606c18
+index 00000000..f638f76a
 --- /dev/null
 +++ b/src/vs/workbench/contrib/arkon/browser/arkon.contribution.ts
-@@ -0,0 +1,47 @@
+@@ -0,0 +1,52 @@
 +/*---------------------------------------------------------------------------------------------
 + *  Arkon: valores de fábrica y estilo del editor, inspirados en Zed.
++ *  - Chat de Arkon a la izquierda y archivos del proyecto a la derecha.
 + *  - Sin barra de actividad: los paneles se abren desde la barra inferior (la añade la extensión Arkon).
++ *  - En Linux la terminal se dibuja sin GPU: en máquinas virtuales (p. ej. Omarchy en Mac) la aceleración
++ *    gráfica hace que parpadee, se ponga negra o congele el editor.
 + *  - Sin buscador en el título: arriba solo el nombre del proyecto.
 + *  - Editor limpio: sin minimapa, sin consejos, sin pestaña de bienvenida al abrir.
 + *  El usuario puede cambiar cualquiera de estos valores en Ajustes.
@@ -14,13 +17,14 @@ index 00000000..81606c18
 +
 +import { Registry } from '../../../../platform/registry/common/platform.js';
 +import { IConfigurationRegistry, Extensions as ConfigurationExtensions } from '../../../../platform/configuration/common/configurationRegistry.js';
++import { isLinux } from '../../../../base/common/platform.js';
 +import './media/arkon.css';
 +
 +Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).registerDefaultConfigurations([{
 +	overrides: {
 +		// Distribución tipo Zed
 +		'workbench.activityBar.location': 'hidden',
-+		'workbench.sideBar.location': 'left',
++		'workbench.sideBar.location': 'right', // archivos a la derecha; el chat (barra secundaria) queda a la izquierda
 +		'workbench.panel.defaultLocation': 'bottom',
 +		'workbench.layoutControl.enabled': false,
 +		'window.commandCenter': false,
@@ -47,6 +51,7 @@ index 00000000..81606c18
 +
 +		// Terminal
 +		'terminal.integrated.fontSize': 13,
++		'terminal.integrated.gpuAcceleration': isLinux ? 'off' : 'auto',
 +		'terminal.integrated.cursorBlinking': true
 +	},
 +	source: { id: 'arkon', displayName: 'Arkon' }

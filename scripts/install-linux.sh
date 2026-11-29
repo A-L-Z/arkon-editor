@@ -29,11 +29,24 @@ case "${TAR}" in
   *x64*)   [[ "${ARCH}" == "x86_64" ]]  || { echo "Ese archivo es para x64 y esta computadora es ${ARCH}." >&2; exit 1; } ;;
 esac
 
+# En máquinas virtuales (Omarchy en Mac, Parallels, UTM…) la aceleración gráfica hace que la terminal
+# parpadee o que el editor se congele: ahí Arkon se abre sin GPU. Forzar con ARKON_GPU=on u off.
+GPU_FLAGS=""
+if [[ "${ARKON_GPU:-auto}" == "off" ]] || { [[ "${ARKON_GPU:-auto}" == "auto" ]] && command -v systemd-detect-virt >/dev/null && systemd-detect-virt --vm -q; }; then
+  GPU_FLAGS="--disable-gpu"
+  echo "› Arkon se abrirá sin aceleración gráfica (más estable en máquinas virtuales como Omarchy en Mac)"
+fi
+
 echo "› Instalando en ${APP_DIR}"
 rm -rf "${APP_DIR}"
 mkdir -p "${APP_DIR}" "$( dirname "${BIN}" )" "$( dirname "${DESKTOP}" )" "$( dirname "${ICON}" )"
 tar -xzf "${TAR}" -C "${APP_DIR}"
-ln -sf "${APP_DIR}/bin/arkon" "${BIN}"
+rm -f "${BIN}"
+cat > "${BIN}" <<LAUNCH
+#!/usr/bin/env bash
+exec "${APP_DIR}/bin/arkon" ${GPU_FLAGS} "\$@"
+LAUNCH
+chmod +x "${BIN}"
 cp "${APP_DIR}/resources/app/resources/linux/code.png" "${ICON}"
 
 cat > "${DESKTOP}" <<DESK
@@ -41,7 +54,7 @@ cat > "${DESKTOP}" <<DESK
 Name=Arkon
 Comment=Editor de código con agentes de IA integrados
 GenericName=Editor de código
-Exec=${APP_DIR}/arkon --ozone-platform-hint=auto %F
+Exec=${APP_DIR}/arkon --ozone-platform-hint=auto ${GPU_FLAGS} %F
 Icon=arkon
 Type=Application
 StartupNotify=false

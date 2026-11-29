@@ -2,7 +2,7 @@
 
 Arkon es un editor de código basado en VS Code, a través de [VSCodium](https://github.com/VSCodium/vscodium), con el agente Arkon integrado de fábrica.
 
-- **Distribución como la de Zed.** El chat de Arkon está siempre a la derecha (420 px) y a la izquierda está todo lo demás: archivos, editor, terminal y git. No hay barra de actividad: los paneles se abren con los botones de la barra inferior (archivos, búsqueda, git, depuración y extensiones a la izquierda; terminal, chat y ajustes a la derecha). El chat propio de VS Code no aparece.
+- **Distribución como la de Zed.** El chat de Arkon está siempre a la izquierda (420 px), los archivos del proyecto a la derecha y el código en el centro. No hay barra de actividad: los paneles se abren con los botones de la barra inferior (archivos, búsqueda, git, depuración y extensiones a la izquierda; terminal, chat y ajustes a la derecha). El chat propio de VS Code no aparece.
 - **Dictado de verdad.** Pulsas el micrófono, hablas y el texto aparece en el chat. Se transcribe en tu computadora con [whisper.cpp](https://github.com/ggml-org/whisper.cpp), que va incluido en la app. El audio no sale de tu computadora. Solo el panel de Arkon puede usar el micrófono, y solo para audio.
 - **Compatible con extensiones de VS Code.** Las instala desde [Open VSX](https://open-vsx.org), la tienda abierta que usan Cursor, Windsurf, Kiro y Antigravity.
 - **Identidad propia.** Tiene nombre, iconos y temas monocromos (*Arkon Dark* y *Arkon Light*). Sus datos se guardan en su propia carpeta, separados de VS Code.
@@ -26,7 +26,7 @@ Este repositorio no copia el código de VS Code. Guarda solo lo que hace diferen
      - `arkon-02`: micrófono solo para el panel de Arkon y solo para audio.
      - `arkon-03`: chat a la derecha, visible y de 420 px desde el primer arranque.
      - `arkon-04`: subtítulo propio en la pantalla de bienvenida.
-     - `arkon-05`: distribución tipo Zed. Sin barra de actividad ni buscador en el título; títulos de paneles en texto normal; sin minimapa; tipografía del editor a 14 px. Son valores de fábrica, así que se pueden cambiar en Ajustes.
+     - `arkon-05`: distribución tipo Zed. Chat a la izquierda y archivos a la derecha; sin barra de actividad ni buscador en el título; terminal sin GPU en Linux (evita parpadeos y bloqueos en máquinas virtuales); títulos de paneles en texto normal; sin minimapa; tipografía del editor a 14 px. Son valores de fábrica, así que se pueden cambiar en Ajustes.
    - whisper.cpp, compilado e incluido dentro de Arkon para el dictado local.
 3. Integra la extensión Arkon desde su propio repositorio, con el chat en la barra derecha.
 4. Compila con los scripts de VSCodium y crea los instaladores.
@@ -82,6 +82,8 @@ Descarga el `.tar.gz` que corresponde a tu computadora (`uname -m`: `aarch64` �
 ```bash
 bash scripts/install-linux.sh ~/Downloads/Arkon-linux-arm64-*.tar.gz
 ```
+
+En máquinas virtuales (como Omarchy en un Mac) el instalador abre Arkon sin aceleración gráfica, porque con ella la terminal parpadea y el editor se puede congelar. Para forzarlo: `ARKON_GPU=on` u `ARKON_GPU=off` antes del comando.
 
 Aparece en el lanzador de aplicaciones como **Arkon** y se puede abrir con `arkon .`. Para quitarlo: `bash scripts/install-linux.sh --desinstalar`. En Ubuntu/Debian también puedes usar el `.deb`.
 
