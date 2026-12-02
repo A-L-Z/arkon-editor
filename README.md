@@ -54,16 +54,24 @@ arkon-editor/
 
 Compilar VS Code tarda entre 1 y 2 horas por sistema y necesita una computadora potente. GitHub Actions lo hace en la nube para los 5 sistemas a la vez:
 
-| Sistema | Arquitectura |
-| --- | --- |
-| macOS | Apple Silicon e Intel |
-| Linux | x64 y ARM64 |
-| Windows | x64 |
+| Sistema | Arquitectura | Archivos |
+| --- | --- | --- |
+| macOS | Apple Silicon e Intel | `.dmg`, `.zip` |
+| Windows | x64 y ARM64 | instalador `.exe`, `.zip` |
+| Linux (Omarchy, Arch, Ubuntu, Fedora…) | x64 y ARM64 | `.tar.gz`, `.deb`, `.rpm` |
+
+Windows de 32 bits no está disponible: VS Code y VSCodium dejaron de soportarlo.
 
 1. Sube la extensión a un repositorio llamado `arkon` y este proyecto a otro llamado `arkon-editor`, los dos en tu cuenta.
 2. En `arkon-editor`, abre **Actions › Compilar Arkon › Run workflow**.
 3. Al terminar, descarga los instaladores desde la sección *Artifacts* de esa ejecución.
-4. Para publicar una versión, crea una etiqueta:
+4. Para publicar una versión con todos los sistemas en *Releases*:
+
+   ```bash
+   gh workflow run build.yml -R A-L-Z/arkon-editor -f plataformas=todas -f version=0.2.0
+   ```
+
+   También puedes publicar creando una etiqueta:
 
    ```bash
    git tag v0.1.0 && git push origin v0.1.0

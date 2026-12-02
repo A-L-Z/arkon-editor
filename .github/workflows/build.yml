@@ -13,7 +13,10 @@ on:
         description: Qué compilar
         type: choice
         default: todas
-        options: [todas, linux-arm64, linux-x64, macos-arm64, macos-x64, windows-x64]
+        options: [todas, linux-arm64, linux-x64, macos-arm64, macos-x64, windows-x64, windows-arm64]
+      version:
+        description: Versión a publicar en Releases (p. ej. 0.2.0). Vacío = solo compilar
+        default: ''
   push:
     tags: ['v*']
 
@@ -40,7 +43,8 @@ jobs:
             {"id":"macos-x64","name":"macOS Intel","runner":"macos-15-intel","os":"osx","arch":"x64"},
             {"id":"linux-x64","name":"Linux x64","runner":"ubuntu-22.04","os":"linux","arch":"x64"},
             {"id":"linux-arm64","name":"Linux ARM64","runner":"ubuntu-22.04-arm","os":"linux","arch":"arm64"},
-            {"id":"windows-x64","name":"Windows x64","runner":"windows-2022","os":"windows","arch":"x64"}
+            {"id":"windows-x64","name":"Windows x64","runner":"windows-2022","os":"windows","arch":"x64"},
+            {"id":"windows-arm64","name":"Windows ARM64","runner":"windows-11-arm","os":"windows","arch":"arm64"}
           ]'
           echo "matrix=$(jq -c --arg w "$WANT" '{include: [ .[] | select($w == "todas" or .id == $w) ]}' <<< "$ALL")" >> "$GITHUB_OUTPUT"
 
@@ -106,7 +110,8 @@ jobs:
           retention-days: 14
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Publica lo que haya compilado aunque falle alguna plataforma (cada una es independiente).
+    if: ${{ !cancelled() && (startsWith(github.ref, 'refs/tags/v') || github.event.inputs.version != '') }}
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -120,10 +125,12 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: Crear borrador de versión
+      - name: Publicar versión
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" dist/* \
-            --repo "${GITHUB_REPOSITORY}" --draft --title "Arkon ${GITHUB_REF_NAME}" \
+          TAG="${GITHUB_REF_NAME}"
+          if [ -n "${{ github.event.inputs.version }}" ]; then TAG="v${{ github.event.inputs.version }}"; fi
+          gh release create "${TAG}" dist/* \
+            --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" --title "Arkon ${TAG}" \
             --notes-file editor/docs/NOTAS-VERSION.md

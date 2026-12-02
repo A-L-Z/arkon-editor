@@ -62,13 +62,28 @@ case "${OS_NAME}" in
     else
       echo "› DEB omitido (no hay dpkg-deb; en Arch/Omarchy usa scripts/install-linux.sh)"
     fi
+    if command -v rpmbuild >/dev/null; then
+      echo "› RPM (Fedora, openSUSE)"
+      if ( cd vscode && npm run gulp "vscode-linux-${A}-prepare-rpm" && npm run gulp "vscode-linux-${A}-build-rpm" ); then
+        find vscode/.build/linux/rpm -name '*.rpm' -exec mv {} "${DIST}/" \;
+      else
+        echo "::warning::No se pudo crear el .rpm; el .tar.gz sí está listo."
+      fi
+    fi
     ;;
   windows)
-    echo "› Instalador"
-    ( cd vscode && npm run gulp "vscode-win32-${A}-inno-updater" && npm run gulp "vscode-win32-${A}-user-setup" )
-    mv "vscode/.build/win32-${A}/user-setup/VSCodeSetup.exe" "${DIST}/ArkonUserSetup-${A}-${V}.exe"
     echo "› ZIP"
-    7z a -tzip "${DIST}/Arkon-win32-${A}-${V}.zip" -x!CodeSignSummary*.md -x!tools "./VSCode-win32-${A}/*" -r > /dev/null
+    if command -v 7z >/dev/null; then
+      7z a -tzip "${DIST}/Arkon-win32-${A}-${V}.zip" -x!CodeSignSummary*.md -x!tools "./VSCode-win32-${A}/*" -r > /dev/null
+    else
+      powershell -NoProfile -Command "Compress-Archive -Path 'VSCode-win32-${A}\*' -DestinationPath '${DIST}\Arkon-win32-${A}-${V}.zip' -Force"
+    fi
+    echo "› Instalador"
+    if ( cd vscode && npm run gulp "vscode-win32-${A}-inno-updater" && npm run gulp "vscode-win32-${A}-user-setup" ); then
+      mv "vscode/.build/win32-${A}/user-setup/VSCodeSetup.exe" "${DIST}/ArkonUserSetup-${A}-${V}.exe"
+    else
+      echo "::warning::No se pudo crear el instalador .exe; el .zip sí está listo (se descomprime y se ejecuta Arkon.exe)."
+    fi
     ;;
 esac
 

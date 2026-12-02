@@ -5,7 +5,10 @@ Instaladores del editor Arkon.
 | macOS (Apple Silicon: M1, M2, M3…) | `Arkon-darwin-arm64-….dmg` |
 | macOS (Intel) | `Arkon-darwin-x64-….dmg` |
 | Ubuntu / Debian | `arkon_…_amd64.deb` (x64) o `arkon_…_arm64.deb` (ARM, p. ej. Parallels en Mac M) |
-| Windows | `ArkonUserSetup-x64-….exe` |
+| Windows (Intel/AMD) | `ArkonUserSetup-x64-….exe` o `Arkon-win32-x64-….zip` |
+| Windows ARM (Snapdragon, Surface Pro X…) | `ArkonUserSetup-arm64-….exe` o `Arkon-win32-arm64-….zip` |
+| Fedora / openSUSE | `arkon-….rpm` |
+| Omarchy, Arch y cualquier Linux | `Arkon-linux-<arch>-….tar.gz` con `scripts/install-linux.sh` |
 
 **macOS, primera vez:** la app todavía no está firmada por Apple. Arrástrala a Aplicaciones e intenta abrirla. Cuando aparezca el aviso, ve a *Ajustes del Sistema › Privacidad y seguridad* y pulsa **Abrir igualmente**.
 
