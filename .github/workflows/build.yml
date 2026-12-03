@@ -81,7 +81,10 @@ jobs:
       - name: Preparar VSCodium con la identidad de Arkon
         env:
           ARKON_EXTENSION_DIR: ${{ github.workspace }}/arkon
-        run: bash editor/scripts/prepare.sh
+          ARKON_EDITOR_VERSION: ${{ github.event.inputs.version || (startsWith(github.ref, 'refs/tags/v') && github.ref_name) || '' }}
+        run: |
+          export ARKON_EDITOR_VERSION="${ARKON_EDITOR_VERSION#v}"
+          bash editor/scripts/prepare.sh
 
       - uses: actions/setup-node@v4
         with:
@@ -131,6 +134,8 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           if [ -n "${{ github.event.inputs.version }}" ]; then TAG="v${{ github.event.inputs.version }}"; fi
+          # Huellas SHA-256: la actualización automática las comprueba antes de instalar
+          ( cd dist && sha256sum * > SHA256SUMS )
           gh release create "${TAG}" dist/* \
             --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" --title "Arkon ${TAG}" \
             --notes-file editor/docs/NOTAS-VERSION.md

@@ -15,3 +15,7 @@ Instaladores del editor Arkon.
 **Windows:** SmartScreen puede mostrar un aviso. Pulsa *Más información › Ejecutar de todas formas*.
 
 Necesitas tus propias cuentas de Claude Code y Codex. Arkon te guía la primera vez que lo abres.
+
+**Actualizaciones:** Arkon avisa cuando hay una versión nueva y se actualiza con un clic (en Linux con la instalación por usuario, en macOS y con el instalador de Windows). Cada descarga se comprueba con su huella SHA-256 (`SHA256SUMS`).
+
+**Apoyar el proyecto:** Arkon es gratis y de código abierto. Si te sirve, puedes apoyarlo en [GitHub Sponsors](https://github.com/sponsors/A-L-Z).

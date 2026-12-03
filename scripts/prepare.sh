@@ -84,7 +84,7 @@ echo "› Extensión Arkon integrada"
 EXT="${VSC}/src/stable/extensions/arkon"
 rm -rf "${EXT}"
 mkdir -p "${EXT}"
-for item in package.json README.md CHANGELOG.md LICENSE SECURITY.md extension.js src lib media images/icon.png; do
+for item in package.json package.nls.json package.nls.es.json i18n README.md CHANGELOG.md LICENSE SECURITY.md extension.js src lib media images/icon.png; do
   if [[ -e "${ARKON_EXTENSION_DIR}/${item}" ]]; then
     mkdir -p "$( dirname "${EXT}/${item}" )"
     cp -R "${ARKON_EXTENSION_DIR}/${item}" "${EXT}/${item}"
@@ -107,6 +107,13 @@ ARKON_ID="$( node -p 'const p=require(process.argv[1]); (p.publisher + "." + p.n
 jq --arg id "${ARKON_ID}" '.arkonMicrophoneExtensions = [$id]' "${VSC}/product.json" > "${VSC}/product.json.tmp"
 mv "${VSC}/product.json.tmp" "${VSC}/product.json"
 echo "  micrófono permitido para: ${ARKON_ID}"
+
+# Versión publicada y repositorio de actualizaciones (la extensión avisa cuando hay una nueva).
+# Sin ARKON_EDITOR_VERSION queda como compilación de desarrollo y no busca actualizaciones.
+jq --arg v "${ARKON_EDITOR_VERSION:-dev}" --arg repo "${GH_REPO_PATH:-A-L-Z/arkon-editor}" \
+  '.arkonVersion = $v | .arkonUpdateRepo = $repo' "${VSC}/product.json" > "${VSC}/product.json.tmp"
+mv "${VSC}/product.json.tmp" "${VSC}/product.json"
+echo "  versión del editor: ${ARKON_EDITOR_VERSION:-dev}"
 
 # Dictado local: whisper.cpp compilado e incluido dentro de la extensión
 if [[ "${SKIP_WHISPER:-no}" != "yes" ]]; then
