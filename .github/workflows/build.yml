@@ -1,8 +1,11 @@
 name: Compilar Arkon
 
 # Compila el editor para macOS, Linux y Windows.
+# - Automático: cada 4 horas revisa si hay una versión nueva de la extensión Arkon (A-L-Z/arkon › Releases).
+#   Si la hay, compila Mac, Windows y Linux con esa versión y la publica en Releases con nombres fijos
+#   (…/releases/latest/download/Arkon-Windows-x64.exe, etc.). No necesita tokens extra.
 # - Manual: Actions › Compilar Arkon › Run workflow.
-# - Al subir una etiqueta v* (p. ej. v0.1.0) crea además un borrador de versión en Releases con los instaladores.
+# - Al subir una etiqueta v* (p. ej. v0.1.0) también publica.
 on:
   workflow_dispatch:
     inputs:
@@ -13,15 +16,22 @@ on:
         description: Qué compilar
         type: choice
         default: todas
-        options: [todas, linux-arm64, linux-x64, macos-arm64, macos-x64, windows-x64, windows-arm64]
+        options: [principales, todas, linux-arm64, linux-x64, macos-arm64, macos-x64, windows-x64, windows-arm64]
       version:
         description: Versión a publicar en Releases (p. ej. 0.2.0). Vacío = solo compilar
         default: ''
   push:
     tags: ['v*']
+  schedule:
+    - cron: '17 */4 * * *'
 
 permissions:
   contents: read
+
+# Las revisiones automáticas no se enciman: si una compilación sigue en curso, la siguiente espera.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && 'auto' || github.run_id }}
+  cancel-in-progress: false
 
 env:
   # Repositorio de la extensión. Cámbialo en Settings › Variables › ARKON_REPO si se llama distinto.
@@ -33,10 +43,36 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.m.outputs.matrix }}
+      go: ${{ steps.v.outputs.go }}
+      version: ${{ steps.v.outputs.version }}
+      ref: ${{ steps.v.outputs.ref }}
     steps:
+      - id: v
+        name: ¿Hay versión nueva de Arkon?
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          IN_VERSION: ${{ github.event.inputs.version }}
+          IN_REF: ${{ github.event.inputs.arkon_ref }}
+        run: |
+          if [ "$EVENT" = "schedule" ]; then
+            ARK=$(gh api "repos/${ARKON_REPO}/releases/latest" --jq .tag_name 2>/dev/null || true)
+            ED=$(gh api "repos/${GH_REPO_PATH}/releases/latest" --jq .tag_name 2>/dev/null || true)
+            echo "Arkon: ${ARK:-ninguna} · editor: ${ED:-ninguna}"
+            if [ -n "$ARK" ] && [ "$ARK" != "$ED" ] && [ "$(printf '%s\n%s\n' "${ED#v}" "${ARK#v}" | sort -V | tail -1)" = "${ARK#v}" ] \
+               && ! gh api "repos/${GH_REPO_PATH}/releases/tags/${ARK}" >/dev/null 2>&1; then
+              { echo "go=true"; echo "version=${ARK#v}"; echo "ref=${ARK}"; } >> "$GITHUB_OUTPUT"
+            else
+              echo "go=false" >> "$GITHUB_OUTPUT"
+            fi
+          elif [ "$EVENT" = "push" ]; then
+            { echo "go=true"; echo "version=${GITHUB_REF_NAME#v}"; echo "ref=main"; } >> "$GITHUB_OUTPUT"
+          else
+            { echo "go=true"; echo "version=${IN_VERSION#v}"; echo "ref=${IN_REF:-main}"; } >> "$GITHUB_OUTPUT"
+          fi
       - id: m
         env:
-          WANT: ${{ github.event.inputs.plataformas || 'todas' }}
+          WANT: ${{ github.event_name == 'schedule' && 'principales' || github.event.inputs.plataformas || 'todas' }}
         run: |
           ALL='[
             {"id":"macos-arm64","name":"macOS Apple Silicon","runner":"macos-14","os":"osx","arch":"arm64"},
@@ -46,11 +82,13 @@ jobs:
             {"id":"windows-x64","name":"Windows x64","runner":"windows-2022","os":"windows","arch":"x64"},
             {"id":"windows-arm64","name":"Windows ARM64","runner":"windows-11-arm","os":"windows","arch":"arm64"}
           ]'
-          echo "matrix=$(jq -c --arg w "$WANT" '{include: [ .[] | select($w == "todas" or .id == $w) ]}' <<< "$ALL")" >> "$GITHUB_OUTPUT"
+          # principales = Mac (Apple Silicon e Intel), Windows x64 y Linux (x64 y ARM)
+          echo "matrix=$(jq -c --arg w "$WANT" '{include: [ .[] | select($w == "todas" or .id == $w or ($w == "principales" and .id != "windows-arm64")) ]}' <<< "$ALL")" >> "$GITHUB_OUTPUT"
 
   build:
     name: ${{ matrix.name }}
     needs: plan
+    if: needs.plan.outputs.go == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 240
     strategy:
@@ -72,7 +110,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: ${{ env.ARKON_REPO }}
-          ref: ${{ github.event.inputs.arkon_ref || 'main' }}
+          ref: ${{ needs.plan.outputs.ref || 'main' }}
           # Solo hace falta si el repositorio de la extensión es privado (token de solo lectura).
           token: ${{ secrets.ARKON_REPO_TOKEN || github.token }}
           path: arkon
@@ -81,7 +119,7 @@ jobs:
       - name: Preparar VSCodium con la identidad de Arkon
         env:
           ARKON_EXTENSION_DIR: ${{ github.workspace }}/arkon
-          ARKON_EDITOR_VERSION: ${{ github.event.inputs.version || (startsWith(github.ref, 'refs/tags/v') && github.ref_name) || '' }}
+          ARKON_EDITOR_VERSION: ${{ needs.plan.outputs.version }}
         run: |
           export ARKON_EDITOR_VERSION="${ARKON_EDITOR_VERSION#v}"
           bash editor/scripts/prepare.sh
@@ -114,8 +152,8 @@ jobs:
 
   release:
     # Publica lo que haya compilado aunque falle alguna plataforma (cada una es independiente).
-    if: ${{ !cancelled() && (startsWith(github.ref, 'refs/tags/v') || github.event.inputs.version != '') }}
-    needs: build
+    if: ${{ !cancelled() && needs.plan.outputs.go == 'true' && needs.plan.outputs.version != '' }}
+    needs: [plan, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -131,11 +169,22 @@ jobs:
       - name: Publicar versión
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          if [ -n "${{ github.event.inputs.version }}" ]; then TAG="v${{ github.event.inputs.version }}"; fi
+          TAG="v${VERSION#v}"
+          # Copias con nombre fijo: la página de descargas enlaza siempre a la última versión
+          # (…/releases/latest/download/Arkon-Windows-x64.exe). Los nombres originales se quedan para la actualización automática.
+          fixed() { f=$(ls dist/$1 2>/dev/null | head -1); if [ -n "$f" ]; then cp "$f" "dist/$2"; fi; }
+          fixed 'Arkon-darwin-arm64-*.dmg' Arkon-Mac-AppleSilicon.dmg
+          fixed 'Arkon-darwin-x64-*.dmg' Arkon-Mac-Intel.dmg
+          fixed 'ArkonUserSetup-x64-*.exe' Arkon-Windows-x64.exe
+          fixed 'arkon_*_amd64.deb' Arkon-Linux-x64.deb
+          fixed 'arkon-*.x86_64.rpm' Arkon-Linux-x64.rpm
+          fixed 'Arkon-linux-x64-*.tar.gz' Arkon-Linux-x64.tar.gz
+          fixed 'arkon_*_arm64.deb' Arkon-Linux-arm64.deb
+          fixed 'Arkon-linux-arm64-*.tar.gz' Arkon-Linux-arm64.tar.gz
           # Huellas SHA-256: la actualización automática las comprueba antes de instalar
           ( cd dist && sha256sum * > SHA256SUMS )
           gh release create "${TAG}" dist/* \
-            --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" --title "Arkon ${TAG}" \
+            --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" --title "Arkon ${TAG}" --latest \
             --notes-file editor/docs/NOTAS-VERSION.md

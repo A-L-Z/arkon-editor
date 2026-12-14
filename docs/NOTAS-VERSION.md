@@ -1,16 +1,17 @@
-Instaladores del editor Arkon.
+Descarga para tu sistema:
 
 | Sistema | Archivo |
 | --- | --- |
-| macOS (Apple Silicon: M1, M2, M3…) | `Arkon-darwin-arm64-….dmg` |
-| macOS (Intel) | `Arkon-darwin-x64-….dmg` |
-| Ubuntu / Debian | `arkon_…_amd64.deb` (x64) o `arkon_…_arm64.deb` (ARM, p. ej. Parallels en Mac M) |
-| Windows (Intel/AMD) | `ArkonUserSetup-x64-….exe` o `Arkon-win32-x64-….zip` |
-| Windows ARM (Snapdragon, Surface Pro X…) | `ArkonUserSetup-arm64-….exe` o `Arkon-win32-arm64-….zip` |
-| Fedora / openSUSE | `arkon-….rpm` |
-| Omarchy, Arch y cualquier Linux | `Arkon-linux-<arch>-….tar.gz` con `scripts/install-linux.sh` |
+| **Windows** (Intel/AMD) | `Arkon-Windows-x64.exe` |
+| **Mac** con chip M1, M2, M3, M4… | `Arkon-Mac-AppleSilicon.dmg` |
+| **Mac** con Intel | `Arkon-Mac-Intel.dmg` |
+| **Linux** Ubuntu / Debian | `Arkon-Linux-x64.deb` (o `Arkon-Linux-arm64.deb` en ARM) |
+| **Linux** Fedora / openSUSE | `Arkon-Linux-x64.rpm` |
+| **Linux** Arch, Omarchy y cualquier otro | `Arkon-Linux-x64.tar.gz` (o `-arm64`) con `scripts/install-linux.sh` |
 
-**macOS, primera vez:** la app todavía no está firmada por Apple. Arrástrala a Aplicaciones e intenta abrirla. Cuando aparezca el aviso, ve a *Ajustes del Sistema › Privacidad y seguridad* y pulsa **Abrir igualmente**.
+Los archivos con número de versión en el nombre son los mismos; los usa la actualización automática.
+
+**macOS, primera vez:** la app todavía no está firmada por Apple. Arrástrala a Aplicaciones e intenta abrirla. Cuando aparezca el aviso, ve a *Ajustes del Sistema › Privacidad y seguridad* y pulsa **Abrir igualmente**. Si dice que "está dañada", abre Terminal y ejecuta `xattr -cr /Applications/Arkon.app`, y vuelve a abrirla.
 
 **Windows:** SmartScreen puede mostrar un aviso. Pulsa *Más información › Ejecutar de todas formas*.
 
