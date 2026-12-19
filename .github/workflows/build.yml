@@ -46,6 +46,7 @@ jobs:
       go: ${{ steps.v.outputs.go }}
       version: ${{ steps.v.outputs.version }}
       ref: ${{ steps.v.outputs.ref }}
+      only: ${{ steps.v.outputs.only }}
     steps:
       - id: v
         name: ¿Hay versión nueva de Arkon?
@@ -62,6 +63,10 @@ jobs:
             if [ -n "$ARK" ] && [ "$ARK" != "$ED" ] && [ "$(printf '%s\n%s\n' "${ED#v}" "${ARK#v}" | sort -V | tail -1)" = "${ARK#v}" ] \
                && ! gh api "repos/${GH_REPO_PATH}/releases/tags/${ARK}" >/dev/null 2>&1; then
               { echo "go=true"; echo "version=${ARK#v}"; echo "ref=${ARK}"; } >> "$GITHUB_OUTPUT"
+            elif [ -n "$ED" ] && ! gh api "repos/${GH_REPO_PATH}/releases/tags/${ED}" --jq '.assets[].name' 2>/dev/null | grep -qx 'Arkon-Mac-AppleSilicon.dmg'; then
+              # La versión ya salió pero sin Mac Apple Silicon (GitHub a veces no tiene equipos Mac ARM libres): se reintenta solo esa
+              echo "Falta Mac Apple Silicon en ${ED}: se vuelve a intentar"
+              { echo "go=true"; echo "version=${ED#v}"; echo "ref=${ED}"; echo "only=macos-arm64"; } >> "$GITHUB_OUTPUT"
             else
               echo "go=false" >> "$GITHUB_OUTPUT"
             fi
@@ -72,7 +77,7 @@ jobs:
           fi
       - id: m
         env:
-          WANT: ${{ github.event_name == 'schedule' && 'principales' || github.event.inputs.plataformas || 'todas' }}
+          WANT: ${{ steps.v.outputs.only || (github.event_name == 'schedule' && 'principales') || github.event.inputs.plataformas || 'todas' }}
         run: |
           ALL='[
             {"id":"macos-arm64","name":"macOS Apple Silicon","runner":"macos-15","os":"osx","arch":"arm64"},
@@ -182,9 +187,19 @@ jobs:
           fixed 'arkon-*.x86_64.rpm' Arkon-Linux-x64.rpm
           fixed 'Arkon-linux-x64-*.tar.gz' Arkon-Linux-x64.tar.gz
           fixed 'arkon_*_arm64.deb' Arkon-Linux-arm64.deb
+          fixed 'arkon-*.aarch64.rpm' Arkon-Linux-arm64.rpm
           fixed 'Arkon-linux-arm64-*.tar.gz' Arkon-Linux-arm64.tar.gz
           # Huellas SHA-256: la actualización automática las comprueba antes de instalar
           ( cd dist && sha256sum * > SHA256SUMS )
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            # La versión ya existe (se completó una plataforma que faltaba): se agregan sus archivos y se unen las huellas
+            gh release download "${TAG}" --repo "${GITHUB_REPOSITORY}" -p SHA256SUMS -D old 2>/dev/null || true
+            if [ -f old/SHA256SUMS ]; then
+              awk 'NR==FNR{new[$2]=1; print; next} !($2 in new)' dist/SHA256SUMS old/SHA256SUMS > merged && mv merged dist/SHA256SUMS
+            fi
+            gh release upload "${TAG}" dist/* --repo "${GITHUB_REPOSITORY}" --clobber
+            exit 0
+          fi
           gh release create "${TAG}" dist/* \
             --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" --title "Arkon ${TAG}" --latest \
             --notes-file editor/docs/NOTAS-VERSION.md
