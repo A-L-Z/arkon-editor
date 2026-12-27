@@ -63,10 +63,18 @@ jobs:
             if [ -n "$ARK" ] && [ "$ARK" != "$ED" ] && [ "$(printf '%s\n%s\n' "${ED#v}" "${ARK#v}" | sort -V | tail -1)" = "${ARK#v}" ] \
                && ! gh api "repos/${GH_REPO_PATH}/releases/tags/${ARK}" >/dev/null 2>&1; then
               { echo "go=true"; echo "version=${ARK#v}"; echo "ref=${ARK}"; } >> "$GITHUB_OUTPUT"
-            elif [ -n "$ED" ] && ! gh api "repos/${GH_REPO_PATH}/releases/tags/${ED}" --jq '.assets[].name' 2>/dev/null | grep -qx 'Arkon-Mac-AppleSilicon.dmg'; then
-              # La versión ya salió pero sin Mac Apple Silicon (GitHub a veces no tiene equipos Mac ARM libres): se reintenta solo esa
-              echo "Falta Mac Apple Silicon en ${ED}: se vuelve a intentar"
-              { echo "go=true"; echo "version=${ED#v}"; echo "ref=${ED}"; echo "only=macos-arm64"; } >> "$GITHUB_OUTPUT"
+            elif [ -n "$ED" ]; then
+              # La versión ya salió: si le falta alguna descarga principal (sin equipos Mac libres, servidores caídos…), se compila solo esa
+              FILES=$(gh api "repos/${GH_REPO_PATH}/releases/tags/${ED}" --jq '.assets[].name')
+              ONLY=''
+              for par in macos-arm64:Arkon-Mac-AppleSilicon.dmg windows-x64:Arkon-Windows-x64.exe linux-x64:Arkon-Linux-x64.deb linux-x64:Arkon-Linux-x64.tar.gz; do
+                if ! grep -qx "${par#*:}" <<< "$FILES"; then ONLY="${par%%:*}"; echo "Falta ${par#*:} en ${ED}: se vuelve a intentar"; break; fi
+              done
+              if [ -n "$ONLY" ]; then
+                { echo "go=true"; echo "version=${ED#v}"; echo "ref=${ED}"; echo "only=${ONLY}"; } >> "$GITHUB_OUTPUT"
+              else
+                echo "go=false" >> "$GITHUB_OUTPUT"
+              fi
             else
               echo "go=false" >> "$GITHUB_OUTPUT"
             fi

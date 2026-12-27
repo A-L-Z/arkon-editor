@@ -46,13 +46,16 @@ case "${OS_NAME}" in
     if command -v dpkg-deb >/dev/null && command -v fakeroot >/dev/null; then
       echo "› DEB"
       # El .deb es opcional (para Ubuntu/Debian). Su paso descarga una herramienta desde GitHub que a veces
-      # responde "429 Too Many Requests": se reintenta y, si sigue fallando, se continúa con el .tar.gz.
+      # responde "429 Too Many Requests" o "503": se reintenta con esperas cada vez más largas y, si sigue fallando, se continúa con el .tar.gz.
       DEB_OK=no
-      for intento in 1 2 3; do
+      for intento in 1 2 3 4 5; do
+        if [[ "${intento}" != 1 ]]; then
+          ESPERA=$(( 30 * 2 ** (intento - 2) ))
+          echo "  El .deb falló; intento ${intento}/5 en ${ESPERA} s…"
+          rm -f /tmp/dpkg-shlibdeps.pl # si la descarga falló, aquí quedó guardada la página de error
+          sleep "${ESPERA}"
+        fi
         if ( cd vscode && npm run gulp "vscode-linux-${A}-prepare-deb" && npm run gulp "vscode-linux-${A}-build-deb" ); then DEB_OK=yes; break; fi
-        echo "  El .deb falló (intento ${intento}/3); reintentando en 30 s…"
-        rm -f /tmp/dpkg-shlibdeps.pl
-        sleep 30
       done
       if [[ "${DEB_OK}" == "yes" ]]; then
         find vscode/.build/linux/deb -name '*.deb' -exec mv {} "${DIST}/" \;
